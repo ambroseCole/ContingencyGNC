@@ -8,11 +8,11 @@
 % Add a new test = add a case below. Old cases stay, so they can be rerun.
 clc; clear;
 
-test_name = 'conservation';      % <-- pick the test
+test_name = 'gravity_gradient';      % <-- pick the test
 run_mode  = 'single';            % 'single' or 'mc'
 
 addpath('config', 'dynamics', 'attitude', 'environment', 'control', 'sim', 'tests');
-cfg = params_3u();
+cfg = params_pyramid_mag();
 
 switch test_name
     case 'conservation'

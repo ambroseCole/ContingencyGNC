@@ -23,7 +23,7 @@ for k = 1:n_steps
     [q_L, ~] = lvlh_ref(t(k), cfg);
     r = error_quat(q_L, state(1:4));
     pitch(k) = 2*r(3);                        % small-angle pitch about y_L
-    state = rk4_step(t(k), state, zeros(3,1), cfg, dt);
+    state = rk4_step(t(k), state, zeros(3,1), zeros(3,1), cfg, dt);
 end
 
 down = find(pitch(1:end-1) > 0 & pitch(2:end) <= 0);   % downward zero crossings

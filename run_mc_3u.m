@@ -6,7 +6,7 @@
 clc; clear; close all;
 addpath('config', 'dynamics', 'attitude', 'environment', 'control', 'sim', 'analysis');
 
-cfg = params_3u();
+cfg = params_pyramid();
 K_lqr = design_lqr(cfg);
 
 N_runs = cfg.N_runs;  dt = cfg.dt;  tspan = cfg.tspan;

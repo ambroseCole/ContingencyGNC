@@ -33,6 +33,8 @@ cfg.I = diag([cfg.Ixx, cfg.Iyy, cfg.Izz]);
 cfg.wheel_torque_max   = 1e-3;
 cfg.wheel_momentum_max = 3e-3;
 
+cfg.W = eye(3);
+
 % --- LQR weights ---
 cfg.Q_lqr = diag([5,5,5,1,1,1]);
 cfg.R_lqr = 15000*eye(3);

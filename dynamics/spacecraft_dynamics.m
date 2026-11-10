@@ -1,4 +1,4 @@
-function state_dot = spacecraft_dynamics(t, state, u, cfg)
+function state_dot = spacecraft_dynamics(t, state, u_w, m_mtq, cfg)
 %SPACECRAFT_DYNAMICS Truth model derivative, state = [q; omega; h_rw].
 %   CHANGES:
 %   - h_rw is part of the state (it was a separate variable updated outside
@@ -6,11 +6,12 @@ function state_dot = spacecraft_dynamics(t, state, u, cfg)
 %       h_rw_dot = -u
 %   - Gravity gradient is a truth-model torque, evaluated at every RK4 stage
 %     (it depends on attitude and orbit position, hence the new t argument).
-q     = state(1:4);
-omega = state(5:7);
-h_rw  = state(8:10);
-tau   = u + gravity_gradient(t, q, cfg);
-qdot      = quat_kinematics(q, omega);
-omega_dot = omega_dynamics(cfg.I, tau, omega, h_rw);
-state_dot = [qdot; omega_dot; -u];
+N = size(cfg.W, 2);
+q   = state(1:4);  w = state(5:7);  h_w = state(8 : 7+N);
+[r_I, ~] = orbit_circular(t, cfg);
+B_B     = quat2dcm(q)' * mag_field_dipole(t, r_I, cfg);
+tau_ext = gravity_gradient(t, q, cfg) + cross(m_mtq, B_B);
+H    = cfg.I*w + cfg.W*h_w;
+wdot = cfg.I \ (tau_ext - cfg.W*u_w - cross(w, H));
+state_dot = [quat_kinematics(q, w); wdot; u_w];
 end

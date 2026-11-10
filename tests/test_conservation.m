@@ -20,7 +20,7 @@ H0 = H_I(state);  T0 = T_B(state);
 
 for k = 1:n_steps
     u = test_spec.u_scale * randn(3,1);       % new random torque each step
-    state = rk4_step((k-1)*dt, state, u, cfg, dt);
+    state = rk4_step((k-1)*dt, state, u, zeros(3, 1), cfg, dt);
 end
 
 info.metrics.H_drift_rel = norm(H_I(state) - H0) / norm(H0);
