@@ -27,15 +27,17 @@ simlog.t = zeros(1, n_steps); simlog.ang_err = zeros(1, n_steps); simlog.omega =
 simlog.h_w = zeros(N, n_steps); simlog.tau_cmd = zeros(3, n_steps); simlog.tau_del = zeros(3, n_steps);
 simlog.u_w = zeros(N, n_steps); simlog.sat = zeros(N, n_steps); simlog.healthy = zeros(N, n_steps);
 simlog.mode = zeros(1, n_steps); simlog.m_app = zeros(3, n_steps); simlog.B_B = zeros(3, n_steps);
-simlog.dumping = zeros(1, n_steps);
+simlog.dumping = zeros(1, n_steps); simlog.q = zeros(4, n_steps); simlog.tau_gg = zeros(3, n_steps);  
+simlog.tau_srp = zeros(3, n_steps); simlog.tau_mag = zeros(3, n_steps);  simlog.cos_sun = zeros(1, n_steps); 
+simlog.nu = zeros(1, n_steps); simlog.q_ref = zeros(4, n_steps);
 
 % CHANGE: wheel momentum is part of the integrated state.
 if isfield(cfg, 'h_w0'), h_w0 = cfg.h_w0; else, h_w0 = zeros(N,1); end
 state = [q0; omega0; h_w0];
-mode = '';
+if isfield(cfg, 'mode0'), mode = cfg.mode0; else, mode = ''; end
 
 % FIX (earlier): slew plan set on slew entry, from the attitude at that time.
-eigenaxis = [0;0;1];  total_angle = 0;  I_eff = I(3,3);  I_mom = I(3,3);
+eigenaxis = [0;0;1];  total_angle = 0;  I_eff = I(3,3);
 t_slew0 = 0;  h_slew0 = zeros(3,1);
 
 euler_hist = zeros(3, n_steps);
@@ -73,20 +75,20 @@ for k = 1:n_steps
     simlog.healthy(:, k) = healthy;
 
     % CHANGE: target is nadir (LVLH), which moves.
-    [q_L, w_L] = lvlh_ref(t, cfg);
-    r = error_quat(q_L, q);
-    angle_error = 2*acos(min(1, r(1)));
-    rate_error  = norm(omega);
-    simlog.ang_err(1, k) = angle_error;
+    [q_R, w_R, wdot_R] = ref_attitude(t, cfg);
+    r = error_quat(q_R, q);
+    err_angle = 2*acos(min(1, r(1)));
+    err_rate  = omega - w_R;
+    simlog.ang_err(1, k) = err_angle;
 
     prev_mode = mode;
     if norm(omega) > cfg.bdot.w_enter && ~strcmp(mode, 'slew') && ~strcmp(mode, 'fine')
         mode = 'detumble';
     elseif strcmp(mode, 'detumble') && norm(omega) > cfg.bdot.w_exit
         mode = 'detumble';
-    elseif rate_error > 0.001 && ~strcmp(mode, 'slew') && ~strcmp(mode, 'fine')
+    elseif norm(err_rate) > 0.001 && ~strcmp(mode, 'slew') && ~strcmp(mode, 'fine')
         mode = 'despin_coarse';
-    elseif angle_error > 0.08 && (~strcmp(mode, 'fine') || health_changed)
+    elseif err_angle > 0.08 && (~strcmp(mode, 'fine') || health_changed)
         mode = 'slew';
     else
         mode = 'fine';
@@ -96,7 +98,7 @@ for k = 1:n_steps
 
     if strcmp(mode, 'slew') && (~strcmp(prev_mode, 'slew') || health_changed)
         % Eigenaxis planned toward the LVLH attitude at slew start.
-        [eigenaxis, total_angle] = get_eigenaxis(q, q_L);
+        [eigenaxis, total_angle] = get_eigenaxis(q, q_R);
         I_eff   = eigenaxis' * I * eigenaxis;   % inertia for the torque limit
         Ie = I * eigenaxis;                     % CHANGE: |I*e| for the momentum limit
         omega_max = slew_budget(eigenaxis, cfg.I, cfg.W, healthy, h_rw, h_max);
@@ -129,12 +131,17 @@ for k = 1:n_steps
        tau_cmd = zeros(3,1);                       % wheels idle during detumble
        simlog.mode(1, k) = 0;
     elseif strcmp(mode, 'fine')
-        % CHANGE: Kalman filter removed. LQR acts on the TRUE state relative
-        % to LVLH: angles = 2*r_v (small-angle roll/pitch/yaw), rates = body
-        % rate minus the LVLH rate expressed in body axes.
-        omega_rel = omega - quat2dcm(r)' * w_L;
-        x_lqr = [2*r(2:4); omega_rel];
-        tau_cmd = -K_lqr * x_lqr;
+        omega_rel = omega - quat2dcm(r)' * w_R;
+        if ~isfield(cfg, 'ref') || strcmp(cfg.ref.type, 'lvlh')
+            x_lqr   = [2*r(2:4); omega_rel];
+            tau_cmd = -K_lqr * x_lqr;
+        elseif any(strcmp(cfg.ref.type, {'track', 'acquire'}))
+            C_BR    = quat2dcm(r)';                                   % reference axes -> body axes
+            tau_ff  = I*(C_BR*wdot_R) + cross(omega, I*omega + cfg.W*h_rw);
+            tau_cmd = -Kp*r(2:4) - Kd*omega_rel + tau_ff;
+        else
+            tau_cmd = -Kp * r(2:4) - Kd * omega_rel;     % inertial references
+        end
         simlog.mode(1, k) = 3;
     end
 
@@ -171,12 +178,22 @@ for k = 1:n_steps
     simlog.B_B(:, k)     = B_B;
     simlog.m_app(:, k)   = m_app;
     simlog.dumping(k)    = dumping;
+    [s_I, r_AU] = sun_vector(t, cfg);
+    nu  = shadow_cyl(r_I, s_I, cfg.Re);
+    s_B = quat2dcm(q)' * s_I;
+    simlog.q(:, k)       = q;
+    simlog.q_ref(:, k) = q_R;
+    simlog.tau_gg(:, k)  = gravity_gradient(t, q, cfg_truth);
+    simlog.tau_srp(:, k) = srp_torque(q, s_I, r_AU, nu, cfg_truth);
+    simlog.tau_mag(:, k) = cross(m_app, B_B);
+    simlog.cos_sun(k)    = cfg.facets(1).n' * s_B;   % +1: Sun on the front, -1: on the back, 0: edge-on
+    simlog.nu(k)         = nu;
 
     B_prev = B_B;
 
     state = rk4_step(t, state, u_app, m_app, cfg_truth, dt);
 
-    [q_L_next, ~] = lvlh_ref(t + dt, cfg);
-    euler_hist(:,k) = quat2euler(error_quat(q_L_next, state(1:4)));
+    [q_R_next, ~] = ref_attitude(t + dt, cfg); 
+    euler_hist(:,k) = quat2euler(error_quat(q_R_next, state(1:4)));
 end
 end

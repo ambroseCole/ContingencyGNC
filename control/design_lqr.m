@@ -14,6 +14,7 @@ function K_lqr = design_lqr(cfg)
 %   Note: with this inertia (Izz largest, on the nadir axis) the open-loop
 %   gravity-gradient equilibrium is UNSTABLE in pitch and roll. The LQR
 %   stabilizes it; the gravity-gradient torques involved are small (<~1e-7 N m).
+cfg.Ixx = cfg.I(1,1);  cfg.Iyy = cfg.I(2,2);  cfg.Izz = cfg.I(3,3);
 n = cfg.n;  Ixx = cfg.Ixx;  Iyy = cfg.Iyy;  Izz = cfg.Izz;
 
 A = zeros(6,6);

@@ -20,10 +20,10 @@
 clc; clear; close all;
 addpath('config', 'dynamics', 'attitude', 'environment', 'control', 'sim', 'analysis');
 
-scenario_name = 'fault_pair';     % <-- pick the scenario
+scenario_name = 'mirror_sun_hold';     % <-- pick the scenario
 
 no_faults = struct('t', {}, 't_end', {}, 'idx', {}, 'type', {});
-cfg = params_pyramid_mag();
+cfg = mirror_rw250();
 rng(1);
 
 switch scenario_name
@@ -42,7 +42,28 @@ switch scenario_name
         cfg.faults = no_faults;
         q0 = randn(4,1);  q0 = q0/norm(q0);  if q0(1) < 0, q0 = -q0; end
         omega0 = [0.15; -0.10; 0.20];  % |I*omega0| is well above the wheel capacity
-
+    case 'poor_deployment_mirror'
+        cfg = mirror_rw250();          % or params_3u_rw222()
+        cfg.tspan = 0:cfg.dt:12*2*pi/cfg.n;    % ~6 orbits
+        H_cap  = cfg.wheel_momentum_max;      % one wheel's capacity [N m s]
+        H0_mag = 3 * H_cap;                   % "poor": 3x what one wheel can hold
+        d = randn(3,1);  d = d / norm(d);
+        q0 = randn(4,1);  q0 = q0/norm(q0);  if q0(1) < 0, q0 = -q0; end
+        cfg.faults = struct( ...
+            't',     {800,      1500       }, ...
+            't_end', {Inf,      1900       }, ...
+            'idx',   {1,        3          }, ...
+            'type',  {'seized', 'no_torque'});
+        omega0 = cfg.I \ (H0_mag * d);        % rate that carries that momentum
+    case 'mirror_sun_hold'     % Week 4: secular SRP with the membrane facing the Sun
+        cfg = mirror_rw250();
+        cfg.tspan = 0:cfg.dt:3*2*pi/cfg.n;         % 3 orbits
+        cfg.faults = no_faults;
+        cfg.ref.type      = 'sun_hold';
+        cfg.ref.sun_angle = deg2rad(45);            % both SRP terms act; 0 = face-on
+        cfg.ref.roll      = 0;
+        [q0, ~] = ref_attitude(0, cfg);             % start on the reference, at rest
+        omega0  = zeros(3,1);
     otherwise
         error('Unknown scenario: %s', scenario_name);
 end
@@ -190,4 +211,44 @@ end
 hold off;
 ylim([-0.5 3.5]); yticks(0:3); yticklabels({'detumble', 'despin', 'slew', 'fine'});
 ylabel('Mode'); xlabel('Time (s)');
+xlim(t([1 end])); mark_events(faults, extra_t);
+
+n = numel(t);
+src   = {simlog.tau_gg, simlog.tau_srp, simlog.tau_mag};
+names_env = {'gravity gradient', 'SRP', 'magnetorquers'};
+dH = zeros(numel(src), n);
+for j = 1:numel(src)
+    tau_I = zeros(3, n);
+    for k = 1:n
+        tau_I(:, k) = quat2dcm(simlog.q(:, k)) * src{j}(:, k);
+    end
+    dH(j, :) = vecnorm(cumtrapz(t, tau_I, 2), 2, 1);
+end
+
+figure('Name', 'Environment', 'Position', [250 50 1000 800]);
+subplot(3,1,1);
+semilogy(t, max(vecnorm(simlog.tau_gg,  2, 1), 1e-12), 'LineWidth', 1); hold on;
+semilogy(t, max(vecnorm(simlog.tau_srp, 2, 1), 1e-12), 'LineWidth', 1);
+semilogy(t, max(vecnorm(simlog.tau_mag, 2, 1), 1e-12), 'LineWidth', 1);
+plot(t([1 end]), cfg.wheel_torque_max*[1 1], 'k:', 'HandleVisibility', 'off');
+hold off; grid on;
+ylabel('|\tau| (N m)'); legend(names_env, 'Location', 'best');
+title('Environmental torque magnitudes (dotted = one wheel''s torque limit)');
+xlim(t([1 end])); mark_events(faults, extra_t);
+
+subplot(3,1,2);
+plot(t, dH, 'LineWidth', 1.2); grid on; hold on;
+plot(t([1 end]), h_max*[1 1], 'k:', 'HandleVisibility', 'off');
+hold off;
+ylabel('|\int \tau dt| (N m s)'); legend(names_env, 'Location', 'best');
+title('Momentum each torque has added, inertial frame (dotted = one wheel''s capacity)');
+xlim(t([1 end])); mark_events(faults, extra_t);
+
+subplot(3,1,3);
+plot(t, simlog.cos_sun, 'LineWidth', 1.2); grid on; hold on;
+stairs(t, simlog.nu, 'k', 'LineWidth', 1);
+hold off; ylim([-1.1 1.1]);
+ylabel('cos(Sun, membrane normal)'); xlabel('Time (s)');
+legend('cos \theta (front +, back -)', 'sunlit (1) / eclipse (0)', 'Location', 'best');
+title('Sun geometry: explains when SRP is large');
 xlim(t([1 end])); mark_events(faults, extra_t);
