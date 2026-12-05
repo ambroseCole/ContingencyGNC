@@ -105,20 +105,22 @@ for j = 1:np
     k6 = pick(find(strcmp(cls, 'opposite')), pk(:, j));
     E6 = TW.cell{k6, j};  t6 = E6.traj.t / 60;  h6 = E6.traj.h / TW.hmax;
     f = new_fig(st);  hold on;
-    plot([0, t6(end) * 1.12], [1 1], '-', 'Color', st.light, 'LineWidth', st.lw_ref);
-    plot([0, t6(end) * 1.12], -[1 1], '-', 'Color', st.light, 'LineWidth', st.lw_ref);
+    plot([0, t6(end) * 1.22], [1 1], '-', 'Color', st.light, 'LineWidth', st.lw_ref);
+    plot([0, t6(end) * 1.22], -[1 1], '-', 'Color', st.light, 'LineWidth', st.lw_ref);
     plot(t6, h6(1, :), '-',  'Color', st.ink, 'LineWidth', st.lw);
     plot(t6, h6(2, :), '--', 'Color', st.ink, 'LineWidth', st.lw);
     [ka6, wa6] = active_peaks(h6);
     for i = 1:numel(ka6)
         plot(t6(ka6(i)), h6(wa6(i), ka6(i)), 'o', 'Color', st.blue, 'MarkerFaceColor', st.blue, 'MarkerSize', st.ms + 2);
     end
-    text(t6(end), h6(1, end), sprintf('  wheel %d', TW.pairs(k6, 1)), 'Color', st.ink, 'FontSize', st.fs_lab);
-    text(t6(end), h6(2, end), sprintf('  wheel %d', TW.pairs(k6, 2)), 'Color', st.ink, 'FontSize', st.fs_lab);
-    yl6 = max(1.15, 1.05 * max(abs(h6(:))));  ylim([-yl6 yl6]);
+    yl6 = max(1.15, 1.12 * max(abs(h6(:))));  ylim([-yl6 yl6]);      % room above the peak dots
+    xl6 = t6(end) * 1.22;  xlab = t6(end) + 0.05 * t6(end);           % labels clear of end dots
+    ye = h6(:, end)';  if abs(ye(1) - ye(2)) < 0.12 * yl6, ye = ye + [-1 1] * 0.06 * yl6 * sign(ye(2) - ye(1) + eps); end
+    text(xlab, ye(1), sprintf('wheel %d', TW.pairs(k6, 1)), 'Color', st.ink, 'FontSize', st.fs_lab);
+    text(xlab, ye(2), sprintf('wheel %d', TW.pairs(k6, 2)), 'Color', st.ink, 'FontSize', st.fs_lab);
     xline_at(t6(E6.traj.k_pass), st);
     finish(st, [], 'Time from slew start (min)', 'Wheel momentum / h_{max}');
-    xlim([0, t6(end) * 1.12]);
+    xlim([0, xl6]);
     save_fig(f, out_dir, sprintf('tw_6_opp_wheels_%.0f', rad2deg(TW.el(j))));
 end
 
