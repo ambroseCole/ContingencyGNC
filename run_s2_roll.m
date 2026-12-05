@@ -10,7 +10,7 @@ o.T_max     = 3 * 2*pi/cfg.n;
 o.dt_rec    = 30;
 o.n_dir     = 200;
 o.psi_deg   = 0:10:360;                 % roll offsets, deg
-o.save_file = 's2_roll.mat';
+o.save_file = 's2_roll_viale.mat';
 
 RR = s2_roll_results(cfg, o);
 s2_roll_plots(RR, 'figs_s2');
