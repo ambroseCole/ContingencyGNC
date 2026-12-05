@@ -14,6 +14,7 @@ function SW = s2_twowheel_sweep_results(cfg, opts)
 %   (a cell without a window gets only the window search when do_window is on).
 %
 %   opts.pass_file, opts.el_targets (deg), opts.dt_ol, opts.psi_ref (deg, 0)
+%   opts.dt_slew (s, default dt_ol: keep equal, see S2_TWOWHEEL_RESULTS)
 %   opts.pairs (Nx2), opts.dir_by_class (struct: adjacent, opposite)
 %   opts.ready  (TWOWHEEL_READY), opts.window (TWOWHEEL_WINDOW: dt_win, min_len)
 %   opts.do_window (default true), opts.save_file, opts.resume (default true)
@@ -25,6 +26,7 @@ if ~isfield(cfg, 'acq') || ~isfield(cfg.acq, 'T_s'), cfg.acq.T_s = 1800; end
 d = struct('psi_ref', 0, 'pairs', [1 3; 1 2], ...
            'dir_by_class', struct('adjacent', -1, 'opposite', 1), 'ready', struct(), ...
            'window', struct(), 'do_window', true, 'save_file', '', 'resume', true);
+if ~isfield(opts, 'dt_slew'), opts.dt_slew = opts.dt_ol; end   % uniform sampling (see S2_TWOWHEEL_RESULTS)
 fn = fieldnames(d);
 for i = 1:numel(fn), if ~isfield(opts, fn{i}), opts.(fn{i}) = d.(fn{i}); end, end
 tic;
@@ -45,7 +47,8 @@ end
 SW.cell = cell(npr, np);
 if opts.resume && ~isempty(opts.save_file) && exist(opts.save_file, 'file')
     L2 = load(opts.save_file);  old = L2.SW;
-    keys = {'pass_file', 'el_targets', 'pairs', 'psi_ref', 'dt_ol', 'dir_by_class'};
+    keys = {'pass_file', 'el_targets', 'pairs', 'psi_ref', 'dt_ol', 'dt_slew', 'dir_by_class'};
+    if ~isfield(old.opts, 'dt_slew'), old.opts.dt_slew = 10; end   % runs before dt_slew existed used 10 s
     for i = 1:numel(keys)
         assert(isequal(old.opts.(keys{i}), opts.(keys{i})), ...
             's2_twowheel_sweep_results: %s differs from %s; delete the file to start over', keys{i}, opts.save_file);
@@ -56,7 +59,7 @@ if opts.resume && ~isempty(opts.save_file) && exist(opts.save_file, 'file')
 end
 fprintf('s2_twowheel_sweep_results: %d passes (el %.0f-%.0f deg) x %d pairs\n', np, ...
         min(rad2deg(SW.el)), max(rad2deg(SW.el)), npr);
-wo = opts.window;  wo.dt_ol = opts.dt_ol;  wo.psi_ref = opts.psi_ref;  wo.ready = opts.ready;
+wo = opts.window;  wo.dt_ol = opts.dt_ol;  wo.dt_slew = opts.dt_slew;  wo.psi_ref = opts.psi_ref;  wo.ready = opts.ready;
 
 for j = 1:np
     p = P(j);
@@ -71,7 +74,7 @@ for j = 1:np
             dirs = opts.dir_by_class.(E.class);  pk = inf(1, numel(dirs));  Rd = cell(1, numel(dirs));
             for q = 1:numel(dirs)
                 c = cfg;  ps = deg2rad(opts.psi_ref);  c.ref.roll_fun = @(t) ps;  c.acq.dir = dirs(q);
-                S = env_momentum(acquire_samples(p, c, opts.dt_ol), c);
+                S = env_momentum(acquire_samples(p, c, opts.dt_ol, opts.dt_slew), c);
                 Rd{q} = twowheel_ready(S, cfg, h, opts.ready);  pk(q) = Rd{q}.best.peak;
             end
             [~, qb] = min(pk);  R = Rd{qb};

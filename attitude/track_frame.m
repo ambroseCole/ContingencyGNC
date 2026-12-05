@@ -4,6 +4,8 @@ function R = track_frame(t, cfg)
 %     cfg.ref.roll_conv = 'nospin' (default): no spin about the normal, from the
 %                         table in cfg.ref.nospin (NOSPIN_TABLE)
 %     cfg.ref.roll_conv = 'incidence': x in the plane of n and the Sun
+%     cfg.ref.roll_conv = 'orbitnormal': x = orbit normal projected onto the mirror
+%                         plane (Viale et al. 2023, ASR 72, Eqs. 28a-b)
 %   A constant offset cfg.ref.roll_fun is applied on top of either.
 %   TRACK_REF should call this file (delete its local copy of track_frame).
 [n, d] = track_direction(t, cfg);
@@ -15,6 +17,10 @@ if strcmp(conv, 'nospin')
     T  = cfg.ref.nospin;
     x0 = interp1(T.t', T.X', t, 'spline')';
     x0 = x0 - (x0' * n) * n;
+elseif strcmp(conv, 'orbitnormal')
+    [r, v] = orbit_circular(t, cfg);
+    h  = cross(r, v) / norm(cross(r, v));
+    x0 = h - (h' * n) * n;                     % y = n x h / |n x h|, x = y x n
 else
     x0 = d - (d' * n) * n;                     % x in the plane of n and the Sun
     if norm(x0) < cfg.ref.guard

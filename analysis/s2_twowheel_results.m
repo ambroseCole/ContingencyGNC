@@ -14,6 +14,10 @@ function TW = s2_twowheel_results(cfg, opts)
 %   Saved after every pass.
 %
 %   opts.pass_file, opts.el_targets (deg), opts.dt_ol   pass subset, as in step 3
+%   opts.dt_slew (s, default dt_ol): slew sample step. Keep it equal to dt_ol:
+%     an opposite pair's roll rate is a finite difference of the solved roll,
+%     and a change in spacing at the pass start puts a spurious step (up to
+%     ~0.2 N m s) in the wheel momenta there (Dec 5 check).
 %   opts.psi_ref (deg, default 0), opts.dirs (default [1 -1])
 %   opts.ready  options for TWOWHEEL_READY;  opts.radius  for TWOWHEEL_RADIUS
 %   opts.do_radius (default true), opts.save_file
@@ -27,6 +31,7 @@ function TW = s2_twowheel_results(cfg, opts)
 if ~isfield(cfg, 'acq') || ~isfield(cfg.acq, 'T_s'), cfg.acq.T_s = 1800; end
 d = struct('psi_ref', 0, 'dirs', [1 -1], 'ready', struct(), 'radius', struct(), ...
            'do_radius', true, 'save_file', '', 'resume', true);
+if ~isfield(opts, 'dt_slew'), opts.dt_slew = opts.dt_ol; end   % uniform sampling (see note below)
 fn = fieldnames(d);
 for i = 1:numel(fn), if ~isfield(opts, fn{i}), opts.(fn{i}) = d.(fn{i}); end, end
 tic;
@@ -47,7 +52,8 @@ end
 TW.cell = cell(npr, np);
 if opts.resume && ~isempty(opts.save_file) && exist(opts.save_file, 'file')
     L2 = load(opts.save_file);  old = L2.TW;
-    keys = {'pass_file', 'el_targets', 'dirs', 'psi_ref', 'dt_ol'};
+    keys = {'pass_file', 'el_targets', 'dirs', 'psi_ref', 'dt_ol', 'dt_slew'};
+    if ~isfield(old.opts, 'dt_slew'), old.opts.dt_slew = 10; end   % runs before dt_slew existed used 10 s
     for i = 1:numel(keys)
         assert(isequal(old.opts.(keys{i}), opts.(keys{i})), ...
             's2_twowheel_results: %s differs from %s; delete the file to start over', keys{i}, opts.save_file);
@@ -71,7 +77,7 @@ for j = 1:np
     for q = 1:numel(opts.dirs)
         c = cfg;  ps = deg2rad(opts.psi_ref);
         c.ref.roll_fun = @(t) ps;  c.acq.dir = opts.dirs(q);
-        Sd{q} = env_momentum(acquire_samples(p, c, opts.dt_ol), c);
+        Sd{q} = env_momentum(acquire_samples(p, c, opts.dt_ol, opts.dt_slew), c);
     end
     for k = 1:npr
         h = false(4, 1);  h(pairs(k, :)) = true;

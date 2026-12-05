@@ -23,6 +23,7 @@ function W = twowheel_window(p, cfg, healthy, dir, opts)
 %     opts.dt_win   window edge grid, s (default 10)
 %     opts.min_len  shortest window, s (default 20)
 %     opts.dt_ol    pass sample step for ACQUIRE_SAMPLES, s (default 2)
+%     opts.dt_slew  slew sample step, s (default dt_ol; keep equal)
 %     opts.psi_ref  reference roll, deg (shapes only the slew's normal path; default 0)
 %     opts.ready    options for TWOWHEEL_READY
 %
@@ -36,9 +37,10 @@ function W = twowheel_window(p, cfg, healthy, dir, opts)
 %                 servable one (monotonicity check; expect none)
 %     n_solve     readiness solves used
 if nargin < 5, opts = struct(); end
-d = struct('dt_win', 10, 'min_len', 20, 'dt_ol', 2, 'psi_ref', 0, 'ready', struct());
+d = struct('dt_win', 10, 'min_len', 20, 'dt_ol', 2, 'dt_slew', [], 'psi_ref', 0, 'ready', struct());
 fn = fieldnames(d);
 for i = 1:numel(fn), if ~isfield(opts, fn{i}), opts.(fn{i}) = d.(fn{i}); end, end
+if isempty(opts.dt_slew), opts.dt_slew = opts.dt_ol; end
 tg = p.t_start:opts.dt_win:p.t_end;
 if tg(end) < p.t_end, tg(end + 1) = p.t_end; end
 n = numel(tg);  m = max(1, ceil(opts.min_len / opts.dt_win));
@@ -80,7 +82,7 @@ end
         key = sprintf('%d_%d', ii, jj);
         if isKey(memo, key), R = memo(key); else
             pw = p;  pw.t_start = tg(ii);  pw.t_end = tg(jj);
-            S = env_momentum(acquire_samples(pw, c, opts.dt_ol), c);
+            S = env_momentum(acquire_samples(pw, c, opts.dt_ol, opts.dt_slew), c);
             R = twowheel_ready(S, cfg, healthy, opts.ready);
             memo(key) = R;  W.n_solve = W.n_solve + 1;
             W.tested(end + 1) = struct('a', tg(ii) - p.t_start, 'b', tg(jj) - p.t_start, ...

@@ -46,7 +46,9 @@ for j = 1:np
     k = S.k_pass;
     RR.slew_peak(j) = max(sqrt(sum((cfg.I * S.w(:, 1:k-1)).^2, 1)));
     Rh = quat2dcm(lvlh_ref(p.t_start, cfg_j));
-    Rt = track_frame(p.t_start, cfg_j);
+    Rt = S.R_BI(:, :, k)';                         % tracking attitude at the pass start, from the
+                                                   % samples (works for every roll convention; calling
+                                                   % TRACK_FRAME here needs the no-spin table in cfg)
     RR.angle_deg(j) = rad2deg(acos(max(-1, min(1, (trace(Rh' * Rt) - 1) / 2))));
     for s = 1:ns
         C = domain_constraints(S, cfg_j, RR.states{s}, 'minnorm');

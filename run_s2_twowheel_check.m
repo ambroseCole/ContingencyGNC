@@ -19,7 +19,8 @@ for i = 1:size(cases, 1)
     E = TW.cell{k, j};
     c = cfg;  ps = deg2rad(TW.opts.psi_ref);
     c.ref.roll_fun = @(t) ps;  c.acq.dir = E.dir;
-    S = env_momentum(acquire_samples(TW.P(j), c, TW.opts.dt_ol), c);
+    dts = 10;  if isfield(TW.opts, 'dt_slew'), dts = TW.opts.dt_slew; end   % as the run sampled it
+    S = env_momentum(acquire_samples(TW.P(j), c, TW.opts.dt_ol, dts), c);
     h = false(4, 1);  h(cases(i, 2:3)) = true;
     GC{i} = twowheel_grid_check(S, cfg, h, E.best, go);
     save s2_twowheel_check.mat GC cases
