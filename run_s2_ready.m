@@ -13,7 +13,7 @@ o.dt_rec      = 30;                     % s
 o.n_dir       = 200;
 o.save_file   = 's2_ready.mat';
 
-%[R, R6] = s2_ready_results(cfg, o);
-load s2_ready.mat;
+[R, R6] = s2_ready_results(cfg, o);
+%load s2_ready.mat;
 s2_recovery_plots(R, R6, 'figs_s2');
 % Later, without recomputing:  load s2_ready.mat;  s2_recovery_plots(R, R6);

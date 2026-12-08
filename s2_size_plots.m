@@ -1,4 +1,4 @@
-function s2_size_plots(SZ, out_dir)
+function s2_size_figs(SZ, out_dir)
 %S2_SIZE_FIGS Write-up figures for step 3 (sizing), one message per figure.
 %   kappa = inertia / wheel capacity, relative to the baseline mirror (kappa = 1).
 %   Fig 1  readiness margin vs kappa (worst pass): healthy, a wheel that stopped,
