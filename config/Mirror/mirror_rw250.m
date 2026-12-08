@@ -82,10 +82,16 @@ function speed = wheel_speed(h_w, w, W, Is)
     speed = h_w ./ Is - W' * w;
 end
 
+% CHANGE: the columns were (-+sin b, -+sin b, cos b), length 1.29: each wheel
+% held 1.29 h_max along its own axis, and the axes sat 63.4 deg from +z, not b.
+% Now unit spin axes, b = 54.74 deg from +z, azimuths 225/315/45/135 deg
+% (wheels 1-4). Every result computed with the old W must be rerun.
 beta = deg2rad(54.74);
-cfg.W = [ -sin(beta),  sin(beta),  sin(beta), -sin(beta);
-      -sin(beta), -sin(beta),  sin(beta),  sin(beta);
-       cos(beta),  cos(beta),  cos(beta),  cos(beta) ];
+s_b  = sin(beta) / sqrt(2);
+cfg.W = [ -s_b,       s_b,       s_b,      -s_b;
+          -s_b,      -s_b,       s_b,       s_b;
+          cos(beta), cos(beta), cos(beta), cos(beta) ];
+assert(all(abs(sqrt(sum(cfg.W.^2, 1)) - 1) < 1e-12), 'mirror_rw250: wheel axes must be unit vectors');
 
 % --- LQR weights ---
 theta_max = 0.01;                          % rad, largest acceptable pointing error

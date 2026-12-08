@@ -1,0 +1,171 @@
+diff --git a/CONVENTIONS.md b/CONVENTIONS.md
+index 493d0ed..32fe4a3 100644
+--- a/CONVENTIONS.md
++++ b/CONVENTIONS.md
+@@ -8,4 +8,13 @@ Units:
+ Inertia - kg * m^2  
+ Velocity - m / s  
+ Specific angular momentum: m^2 / s
+-Angular velocity - rad / s
+\ No newline at end of file
++Angular velocity - rad / s
++Rotation names (boresight convention, used in code comments, figures and the write-up):
++body +z is the mirror normal (the boresight). Roll ψ = rotation about z; pitch = about x;
++yaw = about y. Right-handed relabelling of the aircraft set, (x, y, z) -> (z, x, y).
++LVLH-relative angles use the same names (z_L nadir): pitch about x_L (along velocity),
++yaw about y_L (negative orbit normal), roll about z_L. Wie's roll/pitch/yaw are our
++pitch/yaw/roll. quat2euler returns 3-2-1 angles [phi; theta; psi] = [pitch; yaw; roll].
++
++Wheels (mirror_rw250): four-wheel pyramid, unit spin axes 54.74 deg from +z, azimuths
++225/315/45/135 deg for wheels 1-4. Adjacent pairs: 1-2, 2-3, 3-4, 4-1; opposite: 1-3, 2-4.
+diff --git a/attitude/wheel_pair.m b/attitude/wheel_pair.m
+index acbed7a..e086c6d 100644
+--- a/attitude/wheel_pair.m
++++ b/attitude/wheel_pair.m
+@@ -6,8 +6,8 @@ function P = wheel_pair(cfg, healthy)
+ %            store momentum along. Sign fixed so that m_z >= 0 (and m_y >= 0,
+ %            then m_x >= 0, if m lies in the mirror plane), so results do not
+ %            depend on wheel order.
+-%   P.mz     m . z_B (the normal component): about 0.45 for an adjacent pair,
+-%            0 for an opposite pair
++%   P.mz     m . z_B (the normal component): 0.71 for an adjacent pair,
++%            0 for an opposite pair (mirror_rw250, unit wheel axes)
+ %   P.class  'adjacent' (roll rate set by an ODE) or 'opposite' (roll angle
+ %            set by an algebraic condition), by |mz| > tol
+ healthy = logical(healthy(:));
+diff --git a/config/Mirror/mirror_rw250.m b/config/Mirror/mirror_rw250.m
+index 8f38bff..b03bdb0 100644
+--- a/config/Mirror/mirror_rw250.m
++++ b/config/Mirror/mirror_rw250.m
+@@ -82,10 +82,16 @@ function speed = wheel_speed(h_w, w, W, Is)
+     speed = h_w ./ Is - W' * w;
+ end
+ 
++% CHANGE: the columns were (-+sin b, -+sin b, cos b), length 1.29: each wheel
++% held 1.29 h_max along its own axis, and the axes sat 63.4 deg from +z, not b.
++% Now unit spin axes, b = 54.74 deg from +z, azimuths 225/315/45/135 deg
++% (wheels 1-4). Every result computed with the old W must be rerun.
+ beta = deg2rad(54.74);
+-cfg.W = [ -sin(beta),  sin(beta),  sin(beta), -sin(beta);
+-      -sin(beta), -sin(beta),  sin(beta),  sin(beta);
+-       cos(beta),  cos(beta),  cos(beta),  cos(beta) ];
++s_b  = sin(beta) / sqrt(2);
++cfg.W = [ -s_b,       s_b,       s_b,      -s_b;
++          -s_b,      -s_b,       s_b,       s_b;
++          cos(beta), cos(beta), cos(beta), cos(beta) ];
++assert(all(abs(sqrt(sum(cfg.W.^2, 1)) - 1) < 1e-12), 'mirror_rw250: wheel axes must be unit vectors');
+ 
+ % --- LQR weights ---
+ theta_max = 0.01;                          % rad, largest acceptable pointing error
+diff --git a/control/design_lqr.m b/control/design_lqr.m
+index e62884b..283d621 100644
+--- a/control/design_lqr.m
++++ b/control/design_lqr.m
+@@ -1,18 +1,19 @@
+ function K_lqr = design_lqr(cfg)
+ %DESIGN_LQR LQR gain for nadir (LVLH) hold, linearized gravity-gradient model.
+-%   States: [theta_roll; theta_pitch; theta_yaw; rates], small angles of the
+-%   body relative to LVLH (x roll / y pitch / z yaw-nadir). u = BODY torque.
++%   States: [theta_x; theta_y; theta_z; rates], small angles of the body
++%   relative to LVLH: pitch about x, yaw about y, roll about z (nadir), in the
++%   boresight convention (CONVENTIONS.md; Wie's roll/pitch/yaw). u = BODY torque.
+ %
+-%   CHANGE: roll and yaw rows now use the signs of the standard model (Wie):
++%   CHANGE: the x and z rows now use the signs of the standard model (Wie):
+ %     Ixx*thdd1 - n(Ixx-Iyy+Izz)*thd3 + 4n^2(Iyy-Izz)*th1 = u1
+ %     Iyy*thdd2 + 3n^2(Ixx-Izz)*th2                      = u2
+ %     Izz*thdd3 + n(Ixx-Iyy+Izz)*thd1 + n^2(Iyy-Ixx)*th3  = u3
+ %   Verified by numerically linearizing the truth model (orbit + LVLH +
+ %   gravity gradient + kinematics) about nadir hold: agreement to ~1e-9.
+-%   The old roll and yaw rows had every sign flipped; the pitch row was right.
++%   The old x and z rows had every sign flipped; the y row was right.
+ %
+ %   Note: with this inertia (Izz largest, on the nadir axis) the open-loop
+-%   gravity-gradient equilibrium is UNSTABLE in pitch and roll. The LQR
++%   gravity-gradient equilibrium is UNSTABLE about x and y. The LQR
+ %   stabilizes it; the gravity-gradient torques involved are small (<~1e-7 N m).
+ cfg.Ixx = cfg.I(1,1);  cfg.Iyy = cfg.I(2,2);  cfg.Izz = cfg.I(3,3);
+ n = cfg.n;  Ixx = cfg.Ixx;  Iyy = cfg.Iyy;  Izz = cfg.Izz;
+diff --git a/environment/lvlh_ref.m b/environment/lvlh_ref.m
+index 0fea863..0296186 100644
+--- a/environment/lvlh_ref.m
++++ b/environment/lvlh_ref.m
+@@ -1,8 +1,10 @@
+ function [q_L, w_L] = lvlh_ref(t, cfg)
+ %LVLH_REF Nadir target quaternion and the LVLH frame's angular rate.
+ %   LVLH axes chosen to match the standard linearized gravity-gradient model
+-%   (Wie): x = roll (along velocity), y = pitch (negative orbit normal),
+-%   z = yaw (nadir).
++%   (Wie): x along velocity, y = negative orbit normal, z = nadir.
++%   Rotation names follow the boresight convention (CONVENTIONS.md): pitch
++%   about x, yaw about y, roll about z (nadir, the boresight in nadir hold).
++%   Wie calls these roll, pitch and yaw.
+ %       z_L = -r_hat,  y_L = -h_hat (h = r x v),  x_L = y_L x z_L
+ %   q_L = q_{I<-L}. The frame rotates about +h at the orbit rate, i.e. about
+ %   -y_L, so its rate in LVLH axes is w_L = [0; -n; 0].
+diff --git a/run_scenario.m b/run_scenario.m
+index d6f4783..1e769fc 100644
+--- a/run_scenario.m
++++ b/run_scenario.m
+@@ -148,7 +148,7 @@ ylabel('Pointing error (deg)'); title(['Attitude response: ' strrep(scenario_nam
+ xlim(t([1 end])); mark_events(faults, extra_t);
+ subplot(3,1,2);
+ plot(t, rad2deg(euler_hist), 'LineWidth', 1); grid on;
+-ylabel('Roll/pitch/yaw rel. LVLH (deg)'); legend('roll', 'pitch', 'yaw');
++ylabel('Angles rel. LVLH (deg)'); legend('pitch (x)', 'yaw (y)', 'roll (z)');
+ xlim(t([1 end])); mark_events(faults, extra_t);
+ subplot(3,1,3);
+ plot(t, simlog.omega, 'LineWidth', 1); grid on;
+diff --git a/sim/run_single_pre_mag.m b/sim/run_single_pre_mag.m
+index a52bcd8..1171354 100644
+--- a/sim/run_single_pre_mag.m
++++ b/sim/run_single_pre_mag.m
+@@ -106,7 +106,7 @@ for k = 1:n_steps
+         simlog.mode(1, k) = 2;
+     else
+         % CHANGE: Kalman filter removed. LQR acts on the TRUE state relative
+-        % to LVLH: angles = 2*r_v (small-angle roll/pitch/yaw), rates = body
++        % to LVLH: angles = 2*r_v (small-angle pitch/yaw/roll about x/y/z), rates = body
+         % rate minus the LVLH rate expressed in body axes.
+         omega_rel = omega - quat2dcm(r)' * w_L;
+         x_lqr = [2*r(2:4); omega_rel];
+diff --git a/tests/test_gravity_gradient.m b/tests/test_gravity_gradient.m
+index 88c950f..ff855ec 100644
+--- a/tests/test_gravity_gradient.m
++++ b/tests/test_gravity_gradient.m
+@@ -1,5 +1,6 @@
+ function info = test_gravity_gradient(cfg, test_spec)
+-%TEST_GRAVITY_GRADIENT Free (uncontrolled) pitch libration about nadir must
++%TEST_GRAVITY_GRADIENT Free (uncontrolled) yaw libration (about y_L, the orbit
++%   normal; Wie's pitch) in nadir hold must
+ %   match linear theory:  w_p = n * sqrt(3 (Ixx - Izz) / Iyy).
+ %   Checks orbit + LVLH reference + gravity gradient + kinematics together.
+ %   The test overrides cfg.I with test_spec.I, because nadir hold is only
+@@ -10,7 +11,7 @@ cfg.I = test_spec.I;
+ Ixx = cfg.I(1,1);  Iyy = cfg.I(2,2);  Izz = cfg.I(3,3);
+ T_theory = 2*pi / (cfg.n * sqrt(3*(Ixx - Izz)/Iyy));
+ 
+-% Start at nadir with a small pitch offset, rotating with the LVLH frame.
++% Start at nadir with a small yaw offset (about y_L), rotating with the LVLH frame.
+ [q_L, w_L] = lvlh_ref(0, cfg);
+ r0 = [cos(test_spec.theta0/2); 0; sin(test_spec.theta0/2); 0];
+ state = [quat_product(q_L, r0); quat2dcm(r0)' * w_L; zeros(3,1)];
+@@ -18,15 +19,15 @@ state = [quat_product(q_L, r0); quat2dcm(r0)' * w_L; zeros(3,1)];
+ dt = test_spec.dt;
+ n_steps = round(test_spec.n_periods * T_theory / dt);
+ t = (0:n_steps-1) * dt;
+-pitch = zeros(1, n_steps);
++yaw = zeros(1, n_steps);
+ for k = 1:n_steps
+     [q_L, ~] = lvlh_ref(t(k), cfg);
+     r = error_quat(q_L, state(1:4));
+-    pitch(k) = 2*r(3);                        % small-angle pitch about y_L
++    yaw(k) = 2*r(3);                          % small-angle yaw about y_L
+     state = rk4_step(t(k), state, zeros(3,1), zeros(3,1), cfg, dt);
+ end
+ 
+-down = find(pitch(1:end-1) > 0 & pitch(2:end) <= 0);   % downward zero crossings
++down = find(yaw(1:end-1) > 0 & yaw(2:end) <= 0);       % downward zero crossings
+ if numel(down) < 2
+     T_sim = NaN;
+ else

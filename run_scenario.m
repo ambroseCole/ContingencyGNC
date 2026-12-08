@@ -148,7 +148,7 @@ ylabel('Pointing error (deg)'); title(['Attitude response: ' strrep(scenario_nam
 xlim(t([1 end])); mark_events(faults, extra_t);
 subplot(3,1,2);
 plot(t, rad2deg(euler_hist), 'LineWidth', 1); grid on;
-ylabel('Roll/pitch/yaw rel. LVLH (deg)'); legend('roll', 'pitch', 'yaw');
+ylabel('Angles rel. LVLH (deg)'); legend('pitch (x)', 'yaw (y)', 'roll (z)');
 xlim(t([1 end])); mark_events(faults, extra_t);
 subplot(3,1,3);
 plot(t, simlog.omega, 'LineWidth', 1); grid on;

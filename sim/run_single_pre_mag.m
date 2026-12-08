@@ -106,7 +106,7 @@ for k = 1:n_steps
         simlog.mode(1, k) = 2;
     else
         % CHANGE: Kalman filter removed. LQR acts on the TRUE state relative
-        % to LVLH: angles = 2*r_v (small-angle roll/pitch/yaw), rates = body
+        % to LVLH: angles = 2*r_v (small-angle pitch/yaw/roll about x/y/z), rates = body
         % rate minus the LVLH rate expressed in body axes.
         omega_rel = omega - quat2dcm(r)' * w_L;
         x_lqr = [2*r(2:4); omega_rel];

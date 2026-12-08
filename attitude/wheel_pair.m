@@ -6,8 +6,8 @@ function P = wheel_pair(cfg, healthy)
 %            store momentum along. Sign fixed so that m_z >= 0 (and m_y >= 0,
 %            then m_x >= 0, if m lies in the mirror plane), so results do not
 %            depend on wheel order.
-%   P.mz     m . z_B (the normal component): about 0.45 for an adjacent pair,
-%            0 for an opposite pair
+%   P.mz     m . z_B (the normal component): 0.71 for an adjacent pair,
+%            0 for an opposite pair (mirror_rw250, unit wheel axes)
 %   P.class  'adjacent' (roll rate set by an ODE) or 'opposite' (roll angle
 %            set by an algebraic condition), by |mz| > tol
 healthy = logical(healthy(:));

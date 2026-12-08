@@ -1,18 +1,19 @@
 function K_lqr = design_lqr(cfg)
 %DESIGN_LQR LQR gain for nadir (LVLH) hold, linearized gravity-gradient model.
-%   States: [theta_roll; theta_pitch; theta_yaw; rates], small angles of the
-%   body relative to LVLH (x roll / y pitch / z yaw-nadir). u = BODY torque.
+%   States: [theta_x; theta_y; theta_z; rates], small angles of the body
+%   relative to LVLH: pitch about x, yaw about y, roll about z (nadir), in the
+%   boresight convention (CONVENTIONS.md; Wie's roll/pitch/yaw). u = BODY torque.
 %
-%   CHANGE: roll and yaw rows now use the signs of the standard model (Wie):
+%   CHANGE: the x and z rows now use the signs of the standard model (Wie):
 %     Ixx*thdd1 - n(Ixx-Iyy+Izz)*thd3 + 4n^2(Iyy-Izz)*th1 = u1
 %     Iyy*thdd2 + 3n^2(Ixx-Izz)*th2                      = u2
 %     Izz*thdd3 + n(Ixx-Iyy+Izz)*thd1 + n^2(Iyy-Ixx)*th3  = u3
 %   Verified by numerically linearizing the truth model (orbit + LVLH +
 %   gravity gradient + kinematics) about nadir hold: agreement to ~1e-9.
-%   The old roll and yaw rows had every sign flipped; the pitch row was right.
+%   The old x and z rows had every sign flipped; the y row was right.
 %
 %   Note: with this inertia (Izz largest, on the nadir axis) the open-loop
-%   gravity-gradient equilibrium is UNSTABLE in pitch and roll. The LQR
+%   gravity-gradient equilibrium is UNSTABLE about x and y. The LQR
 %   stabilizes it; the gravity-gradient torques involved are small (<~1e-7 N m).
 cfg.Ixx = cfg.I(1,1);  cfg.Iyy = cfg.I(2,2);  cfg.Izz = cfg.I(3,3);
 n = cfg.n;  Ixx = cfg.Ixx;  Iyy = cfg.Iyy;  Izz = cfg.Izz;
