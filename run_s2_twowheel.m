@@ -16,6 +16,7 @@ o.radius.n_dir   = 'cube';              % 26 directions
 o.do_radius      = true;
 o.save_file      = 's2_twowheel.mat';   % saved after every pass
 
-TW = s2_twowheel_results(cfg, o);
+%TW = s2_twowheel_results(cfg, o);
+load s2_twowheel.mat;
 s2_twowheel_figs(TW, 'figs_wu');
 % Later, without recomputing:  load s2_twowheel.mat;  s2_twowheel_figs(TW, 'figs_wu');

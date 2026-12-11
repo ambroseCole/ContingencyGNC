@@ -1,3 +1,4 @@
+%%
 %RUN_S2_TWOWHEEL_SWEEP Driver for step 4b: two-wheel readiness vs pass elevation,
 %   and partial service (longest servable window) where the full pass fails.
 cfg = mirror_rw250();

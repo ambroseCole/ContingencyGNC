@@ -13,7 +13,7 @@ o.n_dir         = 200;
 o.psi_coarse    = 0:30:330;             % deg, coarse roll grid (both slew directions)
 o.psi_fine_span = 15;                   % deg, local refinement around each objective's best
 o.psi_fine_step = 5;
-o.save_file     = 's2_year_viale.mat';        % saved after every pass
+o.save_file     = 's2_year.mat';        % saved after every pass
 
 Y = s2_year_results(cfg, o);
 s2_year_plots(Y, 'figs_s2');
