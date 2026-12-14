@@ -1,4 +1,4 @@
-function s2_wu_figs(D, out_dir, which)
+function s2_wu_figs(D, out_dir, which, st)
 %S2_WU_FIGS Write-up figures: one message per figure, WU_STYLE, wording from
 %   the write-up conventions sheet. Each figure is drawn only if its data is in D.
 %
@@ -16,7 +16,8 @@ function s2_wu_figs(D, out_dir, which)
 %     TW    two wheels, 42 and 58 deg                      s2_twowheel.mat     (TW)
 %     SW    two wheels, elevation sweep + windows          s2_twowheel_sweep.mat (SW)
 %   out_dir  folder for PNG (300 dpi) + PDF; which: cell of figure names to draw
-%   (default all). Prints, for each figure, the numbers a caption would quote.
+%   (default all). st: style struct (default wu_style(); wu_style_refined() for the
+%   refined look). Prints, for each figure, the numbers a caption would quote.
 %
 %   Conventions used throughout (see the sheet):
 %     momentum / h_max; ready radius = min-norm radius (every pipeline feeding
@@ -28,8 +29,9 @@ function s2_wu_figs(D, out_dir, which)
 %     blue = opposite pair lost.
 if nargin < 2, out_dir = ''; end
 if nargin < 3 || isempty(which), which = {}; end
-st = wu_style();
+if nargin < 4 || isempty(st), st = wu_style(); end
 W = words();
+key = isfield(st, 'legend') && st.legend;          % ordinary legends instead of in-plot names
 want = @(n) isempty(which) || any(strcmp(which, n));
 has  = @(varargin) all(cellfun(@(f) isfield(D, f) && ~isempty(D.(f)), varargin));
 skip = @(n, need) fprintf('%-22s skipped (needs %s)\n', n, need);
@@ -69,7 +71,11 @@ if want('rd_2_ready_set')
         text(F.centre_uv(1, sw) / hm, F.centre_uv(2, sw) / hm, '  centre', 'Color', st.blue, ...
              'FontSize', st.fs_lab, 'VerticalAlignment', 'bottom');
         nm = {W.healthy, sprintf(W.lost_i, sw - 1)};  cl = {st.ink, st.blue};  dr = [ok_h, ok_w];
-        corner_labels(st, nm(dr), cl(dr), 'right');
+        if key
+            E = [nm(:), cl(:), repmat({'-', 'none', 'none'}, 2, 1)];  wu_key(st, E(dr, :), 'northeast');
+        else
+            corner_labels(st, nm(dr), cl(dr), 'right');
+        end
         if ~ok_w, fprintf('rd_2_ready_set: NOTE %s: its ready set does not cross this slice\n', nm{2}); end
         axis equal;  finish(st, 'H_0 \cdot e_1 / h_{max}', 'H_0 \cdot e_2 / h_{max}');
         save_fig(f, out_dir, 'rd_2_ready_set');
@@ -139,7 +145,11 @@ if want('cv_2_year')
         hline(st, 0, '');
         plot(ev, yv, 'o', 'Color', st.ink, 'MarkerFaceColor', st.ink, 'MarkerSize', st.ms);
         plot(e,  yn, 'o', 'Color', st.blue, 'MarkerFaceColor', st.blue, 'MarkerSize', st.ms);
-        corner_labels(st, {[W.pub ', roll 0'], [W.nospin ', chosen roll']}, {st.ink, st.blue});
+        if key
+            wu_key(st, {[W.pub ', roll 0'], st.ink, 'none', 'o', st.ink; [W.nospin ', chosen roll'], st.blue, 'none', 'o', st.blue});
+        else
+            corner_labels(st, {[W.pub ', roll 0'], [W.nospin ', chosen roll']}, {st.ink, st.blue});
+        end
         finish(st, W.el, ['Ready radius / h_{max}, ' lower(W.worst)]);
         xlim([min([e, ev]) - 2, max([e, ev]) + 2]);
         save_fig(f, out_dir, 'cv_2_year');
@@ -157,10 +167,14 @@ if want('cv_3_roll')
         yn = min(D.RRn.radius(2:end, :), [], 1) / hm;
         plot(D.RRv.psi_deg, yv, '-', 'Color', st.ink,  'LineWidth', st.lw);
         plot(D.RRn.psi_deg, yn, '-', 'Color', st.blue, 'LineWidth', st.lw);
-        end_labels(D.RRn.psi_deg(end), [yv(end), yn(end)], {W.pub, W.nospin}, {st.ink, st.blue}, st);
+        if key
+            wu_key(st, {W.pub, st.ink, '-', 'none', 'none'; W.nospin, st.blue, '-', 'none', 'none'});
+        else
+            end_labels(D.RRn.psi_deg(end), [yv(end), yn(end)], {W.pub, W.nospin}, {st.ink, st.blue}, st);
+        end
         set(gca, 'XTick', 0:90:360);
         finish(st, W.psi, ['Ready radius / h_{max}, ' lower(W.worst)]);
-        xlim([0, 360 * 1.45]);
+        xlim([0, 360 * ifelse(key, 1, 1.45)]);
         save_fig(f, out_dir, 'cv_3_roll');
         fprintf('cv_3_roll: %.0f deg pass; best roll: published %.2f at %g deg, no-spin %.2f at %g deg\n', ...
             rad2deg(D.RRn.pass.el_max), max(yv), D.RRv.psi_deg(find(yv == max(yv), 1)), ...
@@ -203,12 +217,19 @@ if want('sf_2_stuck_margin') || want('sf_3_stuck_prebias')
             k0 = find(ST.h_vals == 0, 1);
             if ~isempty(k0)
                 plot(x(k0), rw(k0), 'o', 'Color', st.blue, 'MarkerFaceColor', st.blue, 'MarkerSize', st.ms + 2);
-                text(x(k0), rw(k0) + 0.05 * diff(ylim), W.lost, 'Color', st.blue, 'FontSize', st.fs_lab, ...
-                     'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'center');
+                if ~key
+                    text(x(k0), rw(k0) + 0.05 * diff(ylim), W.lost, 'Color', st.blue, 'FontSize', st.fs_lab, ...
+                         'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'center');
+                end
             end
-            end_labels(x(end), [rh, rw(end)], {W.healthy, W.stuck}, {st.ink, st.blue}, st);
+            if key
+                wu_key(st, {W.healthy, st.ink, '-', 'none', 'none'; W.stuck, st.blue, '--', 'none', 'none'; ...
+                            W.lost, st.blue, 'none', 'o', st.blue}, 'east');
+            else
+                end_labels(x(end), [rh, rw(end)], {W.healthy, W.stuck}, {st.ink, st.blue}, st);
+            end
             finish(st, W.stuck_x, 'Ready radius / h_{max}, worst pass');
-            xlim([x(1), x(end) + 0.55 * (x(end) - x(1))]);  set(gca, 'XTick', -1:0.5:1);
+            xlim([x(1), x(end) + ifelse(key, 0, 0.55) * (x(end) - x(1))]);  set(gca, 'XTick', -1:0.5:1);
             save_fig(f, out_dir, 'sf_2_stuck_margin');
             fprintf('sf_2_stuck_margin: %d passes; worst radius %.2f h_max (stuck at %+.0f%%), lost (stopped) %.2f, healthy %.2f\n', ...
                 numel(ST.el), min(rw), 100 * x(find(rw == min(rw), 1)), rw(k0), rh);
@@ -219,8 +240,13 @@ if want('sf_2_stuck_margin') || want('sf_3_stuck_prebias')
             k0 = find(ST.h_vals == 0, 1);
             if ~isempty(k0)
                 plot(x(k0), cw(k0), 'o', 'Color', st.blue, 'MarkerFaceColor', st.blue, 'MarkerSize', st.ms + 2);
-                text(x(k0), cw(k0) + 0.04 * max(cw), W.lost, 'Color', st.blue, 'FontSize', st.fs_lab, ...
-                     'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'center');
+                if ~key
+                    text(x(k0), cw(k0) + 0.04 * max(cw), W.lost, 'Color', st.blue, 'FontSize', st.fs_lab, ...
+                         'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'center');
+                end
+            end
+            if key
+                wu_key(st, {W.stuck, st.blue, '--', 'none', 'none'; W.lost, st.blue, 'none', 'o', st.blue});
             end
             finish(st, W.stuck_x, 'Pre-bias / h_{max}, worst pass');
             ylim([0, 1.15 * max(cw)]);  set(gca, 'XTick', -1:0.5:1);
@@ -274,9 +300,15 @@ if want('tw_1_opposite_wheels')
         yl = max(1.2, 1.12 * max(abs(h(:))));  ylim([-yl yl]);
         cw_ = {st.ink, st.muted};
         [~, kl] = min(abs(t - 0.6 * t(1)));                  % label where the lines are flat (slew middle)
-        for w = 1:2
-            text(t(kl), h(w, kl) + 0.07 * yl, sprintf('wheel %d', TW.pairs(k, w)), 'Color', cw_{w}, ...
-                 'FontSize', st.fs_lab, 'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'center');
+        if key
+            wu_key(st, {sprintf('Wheel %d', TW.pairs(k, 1)), st.ink, '-', 'none', 'none'; ...
+                        sprintf('Wheel %d', TW.pairs(k, 2)), st.muted, '-', 'none', 'none'; ...
+                        'Peak load', st.blue, 'none', 'o', st.blue}, 'northwest');
+        else
+            for w = 1:2
+                text(t(kl), h(w, kl) + 0.07 * yl, sprintf('wheel %d', TW.pairs(k, w)), 'Color', cw_{w}, ...
+                     'FontSize', st.fs_lab, 'VerticalAlignment', 'bottom', 'HorizontalAlignment', 'center');
+            end
         end
         finish(st, W.t_min, 'Wheel momentum / h_{max}');
         xlim([t(1), t(end) + 1]);
@@ -298,10 +330,14 @@ if want('tw_2_peak_vs_elevation')
         hline(st, 1, '');
         plot(el, pk(ka, :), '-o', 'Color', st.ink,  'LineWidth', st.lw, 'MarkerFaceColor', st.ink,  'MarkerSize', st.ms);
         plot(el, pk(ko, :), '-o', 'Color', st.blue, 'LineWidth', st.lw, 'MarkerFaceColor', st.blue, 'MarkerSize', st.ms);
-        end_labels(el(end), [pk(ka, end), pk(ko, end)], {W.adj, W.opp}, {st.ink, st.blue}, st);
+        if key
+            wu_key(st, {W.opp, st.blue, '-', 'o', st.blue; W.adj, st.ink, '-', 'o', st.ink}, 'southeast');
+        else
+            end_labels(el(end), [pk(ka, end), pk(ko, end)], {W.adj, W.opp}, {st.ink, st.blue}, st);
+        end
         text(min(el), 1.02, ' marginal', 'Color', st.muted, 'FontSize', st.fs_lab - 2, 'VerticalAlignment', 'bottom');
         finish(st, W.el, 'Peak wheel load / h_{max}');
-        xlim([min(el) - 2, max(el) + 0.45 * (max(el) - min(el))]);  ylim([0, 1.15 * max(pk(:))]);
+        xlim([min(el) - 2, max(el) + ifelse(key, 0.03, 0.45) * (max(el) - min(el))]);  ylim([0, 1.15 * max(pk(:))]);
         set(gca, 'XTick', 30:10:90);
         save_fig(f, out_dir, 'tw_2_peak_vs_elevation');
         ro = el(pk(ko, :) <= 0.98);
@@ -328,8 +364,12 @@ if want('tw_3_windows')
                 fr(j) = 0;
             end
         end
-        text(0.98, 0.04, 'grey: pass above 30\circ   blue: served', 'Units', 'normalized', 'Color', st.muted, ...
-             'FontSize', st.fs_lab - 2, 'HorizontalAlignment', 'right');
+        if key
+            wu_key(st, {'Pass above 30\circ', st.light, '-', 'none', 'none'; 'Served', st.blue, '-', 'none', 'none'}, 'southeast');
+        else
+            text(0.98, 0.04, 'grey: pass above 30\circ   blue: served', 'Units', 'normalized', 'Color', st.muted, ...
+                 'FontSize', st.fs_lab - 2, 'HorizontalAlignment', 'right');
+        end
         finish(st, 'Time from pass start (s)', W.el);
         ylim([min(el) - 3, max(el) + 3]);
         save_fig(f, out_dir, 'tw_3_windows');
@@ -370,6 +410,7 @@ function f = new_fig(st, pos)
 if nargin < 2, pos = st.size; end
 f = figure('Color', 'w', 'Position', pos);
 try, theme(f, 'light'); catch, end %#ok<CTCH>
+setappdata(f, 'wu_style', st);                         % read back by save_fig
 end
 
 function finish(st, xl, yl)
@@ -463,6 +504,8 @@ if c, v = a; else, v = b; end
 end
 
 function save_fig(f, out_dir, name)
+st = getappdata(f, 'wu_style');
+if isfield(st, 'refined') && st.refined, wu_refine(f, st); end
 if isempty(out_dir), return; end
 if ~exist(out_dir, 'dir'), mkdir(out_dir); end
 if exist('exportgraphics', 'file')
