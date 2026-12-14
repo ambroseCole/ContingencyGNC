@@ -1,4 +1,4 @@
-function s2_wu_figs(D, out_dir, which)
+function s2_wu_figs(D, out_dir, which, st)
 %S2_WU_FIGS Write-up figures: one message per figure, WU_STYLE, wording from
 %   the write-up conventions sheet. Each figure is drawn only if its data is in D.
 %
@@ -16,7 +16,8 @@ function s2_wu_figs(D, out_dir, which)
 %     TW    two wheels, 42 and 58 deg                      s2_twowheel.mat     (TW)
 %     SW    two wheels, elevation sweep + windows          s2_twowheel_sweep.mat (SW)
 %   out_dir  folder for PNG (300 dpi) + PDF; which: cell of figure names to draw
-%   (default all). Prints, for each figure, the numbers a caption would quote.
+%   (default all). st: style struct (default wu_style(); wu_style_refined() for the
+%   refined look). Prints, for each figure, the numbers a caption would quote.
 %
 %   Conventions used throughout (see the sheet):
 %     momentum / h_max; ready radius = min-norm radius (every pipeline feeding
@@ -28,7 +29,7 @@ function s2_wu_figs(D, out_dir, which)
 %     blue = opposite pair lost.
 if nargin < 2, out_dir = ''; end
 if nargin < 3 || isempty(which), which = {}; end
-st = wu_style();
+if nargin < 4 || isempty(st), st = wu_style(); end
 W = words();
 want = @(n) isempty(which) || any(strcmp(which, n));
 has  = @(varargin) all(cellfun(@(f) isfield(D, f) && ~isempty(D.(f)), varargin));
@@ -370,6 +371,7 @@ function f = new_fig(st, pos)
 if nargin < 2, pos = st.size; end
 f = figure('Color', 'w', 'Position', pos);
 try, theme(f, 'light'); catch, end %#ok<CTCH>
+setappdata(f, 'wu_style', st);                         % read back by save_fig
 end
 
 function finish(st, xl, yl)
@@ -463,6 +465,8 @@ if c, v = a; else, v = b; end
 end
 
 function save_fig(f, out_dir, name)
+st = getappdata(f, 'wu_style');
+if isfield(st, 'refined') && st.refined, wu_refine(f, st); end
 if isempty(out_dir), return; end
 if ~exist(out_dir, 'dir'), mkdir(out_dir); end
 if exist('exportgraphics', 'file')
