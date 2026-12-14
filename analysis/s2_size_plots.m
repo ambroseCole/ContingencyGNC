@@ -1,4 +1,4 @@
-function s2_size_figs(SZ, out_dir, st)
+function s2_size_figs(SZ, out_dir)
 %S2_SIZE_FIGS Write-up figures for step 3 (sizing), one message per figure.
 %   kappa = inertia / wheel capacity, relative to the baseline mirror (kappa = 1).
 %   Fig 1  readiness margin vs kappa (worst pass): healthy, a wheel that stopped,
@@ -10,9 +10,8 @@ function s2_size_figs(SZ, out_dir, st)
 %          takes longer, because the magnetorquers do not scale
 %   Fig 5  pre-bias needed vs kappa (worst pass)
 %   Saved as PNG (and PDF where exportgraphics exists) if out_dir is given.
-%   st: style struct (default wu_style(); wu_style_refined() for the refined look).
 if nargin < 2, out_dir = ''; end
-if nargin < 3 || isempty(st), st = wu_style(); end
+st   = wu_style();
 k    = SZ.kappa;  hm = SZ.hmax0 * SZ.combos(:, 1);
 L    = SZ.combos(:, 2) == 1;                           % ratio line: inertia at baseline
 [kl, o] = sort(k(L));
@@ -20,7 +19,7 @@ worst_r = @(c) min(SZ.(c).radius, [], 2) ./ hm;        % worst pass, normalized
 worst_T = @(c) worst_time(SZ.(c).Tzero, SZ.T_orb);
 worst_c = @(c) max(SZ.(c).cdist, [], 2) ./ hm;
 cases = {'healthy', 'stopped', 'stuck'};
-names = {'Healthy', 'One wheel lost', 'One wheel stuck'};   % wording: write-up conventions sheet
+names = {'Healthy', 'Stopped', 'Stuck'};
 cols  = {st.ink, st.blue, st.blue};  styl = {'-', '-', '--'};
 
 % --- Fig 1: margin vs kappa, with boundaries
@@ -38,7 +37,7 @@ for n = 1:3
     yend(n) = yl(end);                                                       %#ok<AGROW>
 end
 end_labels(kl(end), yend, names, cols, st);
-finish(f, st, '\kappa', 'Ready radius / h_{max}', ...
+finish(f, st, '\kappa', 'Margin / h_{max}', ...
        'Readiness margin shrinks with \kappa; a wheel stuck at speed fails first', [kl(1), kl(end) + 0.25 * (kl(end) - kl(1))]);
 save_fig(f, out_dir, 'size_1_margin');
 
@@ -54,7 +53,7 @@ text(kl(1), yl(o(1)), '  Smaller wheels', 'Color', st.blue, 'FontSize', st.fs_la
 text(kk(i2), yy(i2), 'Larger inertia  ', 'Color', st.ink, 'FontSize', st.fs_lab, ...
      'HorizontalAlignment', 'right', 'VerticalAlignment', 'top');
 set(gca, 'XScale', 'log');
-finish(f, st, '\kappa', 'Ready radius / h_{max}', ...
+finish(f, st, '\kappa', 'Margin / h_{max}', ...
        'One number is enough: the same \kappa gives the same margin either way', [min(k) / 1.3, max(k) * 1.3]);
 plot(xlim, [0 0], '-', 'Color', st.light, 'LineWidth', st.lw_ref);
 save_fig(f, out_dir, 'size_2_collapse');
@@ -151,7 +150,6 @@ end
 function f = new_fig(st)
 f = figure('Color', 'w', 'Position', st.size);
 try, theme(f, 'light'); catch, end                     %#ok<CTCH> % MATLAB R2025a+ dark theme off
-setappdata(f, 'wu_style', st);                         % read back by save_fig
 end
 
 function yline_at(v, st)
@@ -169,8 +167,6 @@ if ~isempty(xlims), xlim(xlims); end
 end
 
 function save_fig(f, out_dir, name)
-st = getappdata(f, 'wu_style');
-if isfield(st, 'refined') && st.refined, wu_refine(f, st); end
 if isempty(out_dir), return; end
 if ~exist(out_dir, 'dir'), mkdir(out_dir); end
 if exist('exportgraphics', 'file')
