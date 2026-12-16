@@ -63,7 +63,7 @@ if ~isempty(ko)
         end
     end
     finish(st, 'Time from pass start (s)', 'Pass maximum elevation (deg)');
-    text(0.98, 0.04, 'grey: pass   black: served', 'Units', 'normalized', 'Color', st.muted, ...
+    text(0.98, 0.04, 'gray: pass   black: served', 'Units', 'normalized', 'Color', st.muted, ...
          'FontSize', st.fs_lab - 2, 'HorizontalAlignment', 'right');
     save_fig(f, out_dir, 'sw_3_windows');
 end

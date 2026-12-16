@@ -34,8 +34,8 @@ for i = 1:N
     plot(hv, median(squeeze(ST.cdist(i, :, :)), 2), 'Color', col(i, :), 'LineWidth', 2, 'LineStyle', sty{i}, ...
          'Marker', mrk{i}, 'MarkerFaceColor', col(i, :), 'MarkerSize', 5);
 end
-xlabel('Stuck wheel momentum h_{f0} (N m s)');  ylabel('|centre of D| (N m s)');
-title('(b) Pre-bias needed: distance of D''s centre from zero');  style_axes(ink, muted);
+xlabel('Stuck wheel momentum h_{f0} (N m s)');  ylabel('|center of D| (N m s)');
+title('(b) Pre-bias needed: distance of D''s center from zero');  style_axes(ink, muted);
 
 subplot(1, 3, 3);  hold on;
 top = ST.opts.T_max / ST.T_orb;

@@ -68,7 +68,7 @@ if want('rd_2_ready_set')
              'VerticalAlignment', 'top');
         plot(F.centre_uv(1, sw) / hm, F.centre_uv(2, sw) / hm, 'd', 'Color', st.blue, ...
              'MarkerFaceColor', st.blue, 'MarkerSize', st.ms + 2);
-        text(F.centre_uv(1, sw) / hm, F.centre_uv(2, sw) / hm, '  centre', 'Color', st.blue, ...
+        text(F.centre_uv(1, sw) / hm, F.centre_uv(2, sw) / hm, '  center', 'Color', st.blue, ...
              'FontSize', st.fs_lab, 'VerticalAlignment', 'bottom');
         nm = {W.healthy, sprintf(W.lost_i, sw - 1)};  cl = {st.ink, st.blue};  dr = [ok_h, ok_w];
         if key
@@ -106,6 +106,90 @@ if want('rd_3_recovery')
         save_fig(f, out_dir, 'rd_3_recovery');
         fprintf('rd_3_recovery: recovery from rest, orbits: %s\n', sprintf('%.2f ', Tz));
     else, skip('rd_3_recovery', 'R, R6'); end
+end
+
+if want('rd_2_ready_set_shaded')
+    % rd_2 with the inside of each ready set shaded by peak wheel load (F2's look):
+    % healthy beside the worst lost wheel, same slice and scale; gray = outside the set.
+    if has('R')
+        R = D.R;  hm = R_hmax(D);  F = R.f2;
+        r = cellfun(@(M) M.radius, R.M_mn);  [~, sw] = min(r(2:end));  sw = sw + 1;
+        u = F.u / hm;  v = F.v / hm;  nb = 10;  cmap = [diag_ramp(nb); st.light];   % 10 bands of 0.1, gray outside
+        f = new_fig(st, [100 100 1100 520]);
+        ttl = {W.healthy, sprintf(W.lost_i, sw - 1)};  ss = [1 sw];
+        pos = {[0.07 0.15 0.36 0.72], [0.48 0.15 0.36 0.72]};     % equal panels, room for one colorbar
+        axs = cell(1, 2);
+        for p = 1:2
+            ax = axes('Position', pos{p});  axs{p} = ax;  hold on;
+            Fp = F.F{ss(p)};
+            ix = min(floor(Fp * nb) + 1, nb);  ix(Fp > 1) = nb + 1;   % band index; outside = gray
+            image(u, v, ix, 'CDataMapping', 'direct');  set(ax, 'YDir', 'normal');  colormap(ax, cmap);
+            if any(F.F{ss(p)}(:) <= 1) && any(F.F{ss(p)}(:) > 1)
+                contour(u, v, F.F{ss(p)}, [1 1], 'LineColor', st.ink, 'LineWidth', st.lw_ref * 1.5);
+            end
+            plot(F.zero_uv(1) / hm, F.zero_uv(2) / hm, 'o', 'Color', st.ink, 'MarkerFaceColor', 'w', ...
+                 'MarkerSize', st.ms + 2, 'LineWidth', 2);
+            plot(F.centre_uv(1, ss(p)) / hm, F.centre_uv(2, ss(p)) / hm, 'd', 'Color', st.ink, ...
+                 'MarkerFaceColor', 'w', 'MarkerSize', st.ms + 2, 'LineWidth', 1.5);
+            axis equal;  xlim([u(1) u(end)]);  ylim([v(1) v(end)]);
+            finish(st, 'H_0 \cdot e_1 / h_{max}', ifelse(p == 1, 'H_0 \cdot e_2 / h_{max}', ''));
+            title(ttl{p}, 'FontWeight', 'normal', 'FontSize', st.fs, 'Color', st.ink);
+            set(ax, 'Layer', 'top');
+        end
+        cb = colorbar(ax);  ylabel(cb, 'Peak wheel load / h_{max} (gray: not ready)', 'Color', st.ink);
+        set(cb, 'Color', st.muted, 'FontSize', st.fs - 2, 'Box', 'off');
+        set_cb_ticks(cb, (0:2:nb) + 1, arrayfun(@(x) sprintf('%.1f', x), (0:2:nb) / nb, 'UniformOutput', false));
+        set(cb, 'Position', [0.87 0.22 0.018 0.58]);
+        for p = 1:2, set(axs{p}, 'Position', pos{p}); end   % colorbar must not shrink the second panel
+        if isfield(st, 'legend') && st.legend
+            wu_key(st, {'Rest', st.ink, 'none', 'o', 'w'; 'Center', st.ink, 'none', 'd', 'w'}, 'southeast');
+        end
+        save_fig(f, out_dir, 'rd_2_ready_set_shaded');
+        fprintf('rd_2_ready_set_shaded: radius healthy %.2f, %s %.2f h_max; shading = peak wheel load inside the set\n', ...
+            r(1) / hm, lower(ttl{2}), r(sw) / hm);
+    else, skip('rd_2_ready_set_shaded', 'R'); end
+end
+
+if want('rd_3_recovery_map')
+    % rd_3 as a map (F6's look): magnetorquer time to bring each starting momentum
+    % into the ready set, for the lost wheel with the longest recovery from rest.
+    if has('R', 'R6')
+        R = D.R;  R6 = D.R6;  hm = R_hmax(D);  F = R.f2;
+        Tz = R6.ref.zero / R6.T_orb;  Tz(~isfinite(Tz)) = -Inf;
+        [~, sw] = max(Tz(2:end));  sw = sw + 1;
+        Tm = R6.opts.T_max / R6.T_orb;
+        edges = [0.25 0.5 1 1.5 2 3];  edges = [edges(edges < Tm - 1e-9), Tm];  nb = numel(edges);
+        cmap = [1 1 1; diag_ramp(nb); 0.86 0.86 0.84; 0.66 0.66 0.64];   % in D, bins, never, not holdable
+        T = R6.Tgrid{sw} / R6.T_orb;  ix = zeros(size(T));  ix(T == 0) = 1;
+        lo = [0, edges(1:end - 1)];
+        for i = 1:nb, ix(T > lo(i) & T <= edges(i) & isfinite(T)) = 1 + i; end
+        ix(isinf(T)) = nb + 2;  ix(isnan(T)) = nb + 3;
+        f = new_fig(st, [100 100 820 600]);  hold on;
+        image(R6.u / hm, R6.v / hm, ix, 'CDataMapping', 'direct');  set(gca, 'YDir', 'normal');
+        colormap(gca, cmap);
+        if any(F.F{sw}(:) <= 1) && any(F.F{sw}(:) > 1)
+            contour(F.u / hm, F.v / hm, F.F{sw}, [1 1], 'LineColor', st.ink, 'LineWidth', st.lw_ref * 1.5);
+        end
+        plot(F.zero_uv(1) / hm, F.zero_uv(2) / hm, 'o', 'Color', st.ink, 'MarkerFaceColor', 'w', ...
+             'MarkerSize', st.ms + 2, 'LineWidth', 2);
+        plot(F.centre_uv(1, sw) / hm, F.centre_uv(2, sw) / hm, 'd', 'Color', st.ink, ...
+             'MarkerFaceColor', 'w', 'MarkerSize', st.ms + 2, 'LineWidth', 1.5);
+        axis equal;  xlim(R6.u([1 end]) / hm);  ylim(R6.v([1 end]) / hm);
+        finish(st, 'H_0 \cdot e_1 / h_{max}', 'H_0 \cdot e_2 / h_{max}');
+        set(gca, 'Layer', 'top');
+        labs = [{'ready'}, arrayfun(@(i) sprintf('%g-%g', lo(i), edges(i)), 1:nb, 'UniformOutput', false), ...
+                {sprintf('> %g', Tm)}, {'not holdable'}];
+        cb = colorbar;  set(cb, 'Color', st.muted, 'FontSize', st.fs - 2, 'Box', 'off');
+        set_cb_ticks(cb, (1:size(cmap, 1)) + 0.5, labs);     % category labels at the middle of each block
+        try, set(cb, 'TickLength', 0); catch, end    %#ok<CTCH> % no tick marks on the category bar (MATLAB)
+        ylabel(cb, 'Recovery from here (orbits)', 'Color', st.ink);
+        if isfield(st, 'legend') && st.legend
+            wu_key(st, {'Rest', st.ink, 'none', 'o', 'w'; 'Center', st.ink, 'none', 'd', 'w'}, 'southwest');
+        end
+        save_fig(f, out_dir, 'rd_3_recovery_map');
+        fprintf('rd_3_recovery_map: %s, recovery from rest %.2f orbits; bins %s orbits\n', ...
+            R.labels{sw}, Tz(sw), sprintf('%g ', edges));
+    else, skip('rd_3_recovery_map', 'R, R6'); end
 end
 
 %% ===== Roll convention =====
@@ -367,7 +451,7 @@ if want('tw_3_windows')
         if key
             wu_key(st, {'Pass above 30\circ', st.light, '-', 'none', 'none'; 'Served', st.blue, '-', 'none', 'none'}, 'southeast');
         else
-            text(0.98, 0.04, 'grey: pass above 30\circ   blue: served', 'Units', 'normalized', 'Color', st.muted, ...
+            text(0.98, 0.04, 'gray: pass above 30\circ   blue: served', 'Units', 'normalized', 'Color', st.muted, ...
                  'FontSize', st.fs_lab - 2, 'HorizontalAlignment', 'right');
         end
         finish(st, 'Time from pass start (s)', W.el);
@@ -465,6 +549,22 @@ if filled
     colormap(gca, c);  set(gca, 'YDir', 'normal');
 end
 contour(u, v, F, [1 1], 'LineColor', c, 'LineWidth', st.lw);
+end
+
+function c = diag_ramp(n)
+%DIAG_RAMP n blues from light to dark (the sequential ramp of the F2/F6 diagnostics).
+k = ['cde2fb'; '9ec5f4'; '6da7ec'; '3987e5'; '256abf'; '184f95'; '0d366b'];
+K = hex2dec([k(:, 1:2); k(:, 3:4); k(:, 5:6)]);  K = reshape(K, [], 3) / 255;
+c = interp1(linspace(0, 1, size(K, 1)), K, linspace(0, 1, n));
+end
+
+function set_cb_ticks(cb, tk, tl)
+%SET_CB_TICKS Colorbar ticks and labels (as in the F2/F6 diagnostics).
+try
+    set(cb, 'Ticks', tk, 'TickLabels', tl);          % MATLAB R2016b+
+catch
+    set(cb, 'YTick', tk, 'YTickLabel', tl);          % older MATLAB / Octave
+end
 end
 
 function [ks, ws] = active_peaks(h)

@@ -73,12 +73,12 @@ xlabel('Orbits of magnetorquer work');  title('Recovery time from zero momentum'
 style_axes(ink, muted);
 
 if isfield(R, 'T_s')
-    hold_txt = sprintf('LVLH hold (normal toward Earth''s centre), %.0f min acquisition slew', R.T_s / 60);
+    hold_txt = sprintf('LVLH hold (normal toward Earth''s center), %.0f min acquisition slew', R.T_s / 60);
 else
     hold_txt = 'edge-on hold';
 end
 annotation(f, 'textbox', [0.01 0.95 0.98 0.05], 'String', sprintf(['F6  Recovery time before the %.1f deg pass, ' ...
-    '%s, magnetorquers only. Circle = zero, diamond = centre; black line = D''s boundary.'], el_p, hold_txt), ...
+    '%s, magnetorquers only. Circle = zero, diamond = center; black line = D''s boundary.'], el_p, hold_txt), ...
     'EdgeColor', 'none', 'Color', ink, 'FontSize', 10);
 if ~isempty(out_dir)
     if ~exist(out_dir, 'dir'), mkdir(out_dir); end

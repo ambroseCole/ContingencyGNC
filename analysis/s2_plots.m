@@ -74,8 +74,8 @@ xlabel('H_0 \cdot e_1 (N m s)');  ylabel('H_0 \cdot e_2 (N m s)');
 title('D boundaries (fill = 1), all states');
 legend(hl, ll, 'Location', 'eastoutside');
 annotation(f, 'textbox', [0.01 0.95 0.98 0.05], 'String', ...
-    ['F2  Slice of D through zero (circle), empty-wheel start (square) and the healthy centre. ' ...
-     'Shading = peak wheel fill (min-norm); grey = outside D. Diamonds = each state''s centre, projected.'], ...
+    ['F2  Slice of D through zero (circle), empty-wheel start (square) and the healthy center. ' ...
+     'Shading = peak wheel fill (min-norm); gray = outside D. Diamonds = each state''s center, projected.'], ...
     'EdgeColor', 'none', 'Color', ink, 'FontSize', 10);
 save_fig(f, out_dir, 'F2_domain_slices');
 
@@ -171,7 +171,7 @@ plot(f2.centre_uv(1, s), f2.centre_uv(2, s), 'd', 'Color', ink, 'MarkerFaceColor
 axis equal tight;
 xlabel('H_0 \cdot e_1 (N m s)');  ylabel('H_0 \cdot e_2 (N m s)');
 style_axes(ink, [0.55 0.55 0.52]);
-cb = colorbar;  ylabel(cb, 'Peak wheel fill (grey: outside D)');
+cb = colorbar;  ylabel(cb, 'Peak wheel fill (gray: outside D)');
 ns = size(seq, 1);
 tk = (0:2:ns) + 1;  tl = arrayfun(@(x) sprintf('%.1f', x), (0:2:ns) / ns, 'UniformOutput', false);
 try
